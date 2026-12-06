@@ -10,5 +10,9 @@
   "manual/mihomo": {
     "source_sha": "cf90dabb63f39fb582ceae1705f50aff5c5bb874",
     "updated_at": "2026-12-06T13:19:44Z"
+  },
+  "manual/singbox": {
+    "source_sha": "cf90dabb63f39fb582ceae1705f50aff5c5bb874",
+    "updated_at": "2026-12-06T13:19:46Z"
   }
 }
