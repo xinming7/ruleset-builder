@@ -99,22 +99,24 @@ payload:
 }
 ```
 
-### 3. 推送即自动编译
+### 3. 提交 PR 并在合并后自动编译
 
 ```bash
-git add .
+git add mihomo/ singbox/
 git commit -m "add new rules"
-git push
+git push -u origin <type>/<issue-number>-<short-slug>
 ```
 
-GitHub Actions 会自动：
-- 检测变更的文件（按 push 事件的 base commit 做全区间 diff，不只最后一条 commit）
+推送特性分支后，`Validate` workflow 会在 PR 上运行只读校验：`actionlint`、规则语义（域名/CIDR 格式、重复项、behavior 与目录一致性、产物命名冲突）。此时**不会**编译或发布产物。
+
+PR 经 review 并合并到 `main` 后，GitHub Actions 才会：
+- 检测本次合并涉及的文件（按 push 事件的 base commit 做全区间 diff，不只最后一条 commit）
 - 校验文件格式（YAML/JSON 语法）与内核 SHA256
 - 从仓库 [Release](https://github.com/xinming7/ruleset-builder/releases/tag/kernel-v1) 获取预置内核（版本由 `Update Kernel` workflow 自动维护）
 - 编译生成 `.mrs` / `.srs`
 - 清理孤儿产物、同步分支 README，再把产物推送到 `rules` 分支（只在构建**成功**时发布）
 
-同时 `Validate` workflow 会跑只读校验：`actionlint`、规则语义（域名/CIDR 格式、重复项、behavior 与目录一致性、产物命名冲突），以及每日一次的"源文件 ↔ 产物"契约与 raw URL 可达性检查。
+每日定时校验还会执行"源文件 ↔ 产物"契约与 raw URL 可达性检查。
 
 ### 4. 引用规则集
 
