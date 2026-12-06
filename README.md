@@ -12,17 +12,22 @@
 │   ├── workflows/
 │   │   ├── build-mihomo.yml      # 规则变更 → 编译 .mrs → 推送 rules 分支
 │   │   ├── build-singbox.yml     # 规则变更 → 编译 .srs → 推送 rules 分支
+│   │   ├── publish-manual-rules.yml # 手工成品 → rules/manual/
 │   │   ├── update-kernel.yml     # 每周从上游同步内核到 kernel-v1 Release
 │   │   └── validate.yml          # 只读校验：lint / 规则语义 / 发布契约
-│   ├── actions/publish-rules/    # 两个构建流程共用的发布逻辑
+│   ├── actions/publish-rules/    # 自动构建与手工成品共用的发布逻辑
 │   ├── ISSUE_TEMPLATE/task.yml   # 开发任务 Issue 表单
 │   ├── keep-rulesets.txt         # 允许保留的"无源文件产物"白名单
 │   ├── pull_request_template.md  # PR 检查、Review 与合并确认模板
 │   └── dependabot.yml
 ├── scripts/
 │   ├── fetch-kernel.sh           # 内核下载 / 解包 / 自检 / canary / 上传
+│   ├── validate_manual_rules.py  # 手工成品格式 / 大小 / 魔数校验
 │   └── validate_rules.py         # 规则语义校验
 ├── requirements.txt              # 校验脚本依赖（pyyaml）
+├── manual-rules/
+│   ├── mihomo/              # 手工 / 第三方 .mrs → rules/manual/mihomo/
+│   └── singbox/             # 手工 / 第三方 .srs → rules/manual/singbox/
 ├── mihomo/
 │   ├── domain/              # 域名规则 (.yaml/.txt) → .mrs
 │   │   ├── custom_ai.yaml          # AI 服务域名
@@ -44,6 +49,8 @@
 
 产物存放在 `rules` 分支，与源码完全隔离，本地 push 不会影响产物。PR 只用于源码、workflow 和脚本的交付；产物仍由合并到 `main` 后的构建 workflow 发布，不在 PR 阶段写入 `rules` 分支。手动触发的构建 workflow 可以选择特性分支做编译测试，但发布步骤只会在 `refs/heads/main` 执行。
 
+手工或第三方成品放在 `manual-rules/mihomo/` 和 `manual-rules/singbox/`，由独立 workflow 同步到 `rules/manual/mihomo/` 和 `rules/manual/singbox/`。该目录不参与自动编译，也不会被现有构建流程覆盖；删除源成品后，下一次 main 发布会把对应成品从 `rules/manual/` 清理掉。
+
 ## 贡献流程
 
 非 trivial 改动按以下流程交付：
@@ -56,6 +63,8 @@
 6. 合并后由现有 `Build mihomo Ruleset` / `Build sing-box Ruleset` workflow 编译并发布产物。
 
 单条规则增删、typo、格式化或单行文档修正可跳过 Issue，但仍需 PR。`rules` 分支是生成产物，不作为源码 PR 的目标分支。定时内核更新仍由 `Update Kernel` workflow 管理，不自动创建内核升级 PR。
+
+手工成品也走同一流程：在 `manual-rules/` 下新增或替换文件，PR 中由 `Validate` 检查扩展名、文件名、非空、大小和格式魔数，合并到 `main` 后才同步到 `rules/manual/`。
 
 产物与源文件严格对应：删除源文件后，`rules` 分支上对应的孤儿产物会在下一次构建时**自动清理**（`mihomo/domain|ipcidr/*.yaml|txt` → `mihomo/<name>.mrs`，`singbox/rules/*.json` → `singbox/<name>.srs`）。若某个产物需要长期保留但 main 上没有对应源文件，把名字（产物文件名去掉扩展名）写进 [`.github/keep-rulesets.txt`](.github/keep-rulesets.txt)，每行一个。清理前会校验源文件集合非空，解析异常时只报错不删任何东西。
 
@@ -120,7 +129,7 @@ PR 经 review 并合并到 `main` 后，GitHub Actions 才会：
 
 ### 4. 引用规则集
 
-通过 `rules` 分支的 raw URL 引用：
+自动编译产物通过 `rules/mihomo/`、`rules/singbox/` 的 raw URL 引用：
 
 **mihomo 配置**:
 ```yaml
@@ -154,6 +163,13 @@ rules:
 }
 ```
 
+手工成品使用独立路径：
+
+```text
+https://raw.githubusercontent.com/xinming7/ruleset-builder/rules/manual/mihomo/<name>.mrs
+https://raw.githubusercontent.com/xinming7/ruleset-builder/rules/manual/singbox/<name>.srs
+```
+
 ## 校验与测试
 
 `Validate` workflow 在 PR、push 到 main、以及每天 UTC 04:00 运行，全程只读，不写 `rules` 分支：
@@ -161,15 +177,16 @@ rules:
 | job | 触发 | 内容 |
 |---|---|---|
 | `lint-workflows` | 全部 | `actionlint`（版本 + SHA256 双重固定）+ 所有 YAML/JSON 可解析性 |
-| `validate-rules` | 全部 | `scripts/validate_rules.py`：域名格式、CIDR 合法性、重复项、`behavior` 与目录一致性、未知字段、产物命名冲突 |
+| `validate-rules` | 全部 | `scripts/validate_rules.py`：域名格式、CIDR 合法性、重复项、`behavior` 与目录一致性、未知字段、产物命名冲突；同时运行 `scripts/validate_manual_rules.py` 检查手工成品 |
 | `contract` | 定时 / 手动 | 源文件 ↔ `rules` 分支产物双向比对（keep 清单豁免）+ 所有产物 raw URL 返回 200 |
 
 本地等价命令：
 
 ```bash
 pip install -r requirements.txt
-python3 scripts/validate_rules.py -v      # 语义校验，退出码 1 = 有 error
-bash scripts/fetch-kernel.sh mihomo       # 只下载/校验内核到 dist/，不上传
+python3 scripts/validate_rules.py -v       # 自动规则语义校验，退出码 1 = 有 error
+python3 scripts/validate_manual_rules.py -v # 手工成品校验
+bash scripts/fetch-kernel.sh mihomo        # 只下载/校验内核到 dist/，不上传
 ```
 
 输出前缀 `::warning::` 不会让流水线失败，`::error::` 才会。新增规则前建议本地先跑一遍。
@@ -181,6 +198,8 @@ bash scripts/fetch-kernel.sh mihomo       # 只下载/校验内核到 dist/，�
 - 强制打包所有文件
 
 内核更新有自己的入口：Actions → **Update Kernel** → Run workflow，可选择只更新 `mihomo` / `sing-box`，或勾选 `force` 忽略版本比对强制重新下载。
+
+手工成品发布：Actions → **Publish Manual Rulesets** → Run workflow。特性分支手动运行只校验，不写 `rules` 分支。
 
 校验流水线：Actions → **Validate** → Run workflow（会连带跑一次"源文件 ↔ 产物"契约检查与 URL 可达性检查）。
 
