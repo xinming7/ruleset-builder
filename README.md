@@ -15,7 +15,9 @@
 │   │   ├── update-kernel.yml     # 每周从上游同步内核到 kernel-v1 Release
 │   │   └── validate.yml          # 只读校验：lint / 规则语义 / 发布契约
 │   ├── actions/publish-rules/    # 两个构建流程共用的发布逻辑
+│   ├── ISSUE_TEMPLATE/task.yml   # 开发任务 Issue 表单
 │   ├── keep-rulesets.txt         # 允许保留的"无源文件产物"白名单
+│   ├── pull_request_template.md  # PR 检查、Review 与合并确认模板
 │   └── dependabot.yml
 ├── scripts/
 │   ├── fetch-kernel.sh           # 内核下载 / 解包 / 自检 / canary / 上传
@@ -40,7 +42,20 @@
         └── custom_proxy.json
 ```
 
-产物存放在 `rules` 分支，与源码完全隔离，本地 push 不会影响产物。
+产物存放在 `rules` 分支，与源码完全隔离，本地 push 不会影响产物。PR 只用于源码、workflow 和脚本的交付；产物仍由合并到 `main` 后的构建 workflow 发布，不在 PR 阶段写入 `rules` 分支。手动触发的构建 workflow 可以选择特性分支做编译测试，但发布步骤只会在 `refs/heads/main` 执行。
+
+## 贡献流程
+
+非 trivial 改动按以下流程交付：
+
+1. 先搜索或创建议题 Issue，说明背景、目标、范围、验收标准和风险。
+2. 从最新 `main` 创建 `<type>/<issue-number>-<short-slug>` 分支，禁止直接 push 到 `main`。
+3. 提交后创建 Draft PR，并用 `Closes #<issue-number>` 关联 Issue。
+4. 等待 PR 上的 `Validate` 检查通过，记录 Codex Review 状态并处理所有 review threads。
+5. 经维护者明确确认后合并，并确认 head branch 删除或保留。
+6. 合并后由现有 `Build mihomo Ruleset` / `Build sing-box Ruleset` workflow 编译并发布产物。
+
+单条规则增删、typo、格式化或单行文档修正可跳过 Issue，但仍需 PR。`rules` 分支是生成产物，不作为源码 PR 的目标分支。定时内核更新仍由 `Update Kernel` workflow 管理，不自动创建内核升级 PR。
 
 产物与源文件严格对应：删除源文件后，`rules` 分支上对应的孤儿产物会在下一次构建时**自动清理**（`mihomo/domain|ipcidr/*.yaml|txt` → `mihomo/<name>.mrs`，`singbox/rules/*.json` → `singbox/<name>.srs`）。若某个产物需要长期保留但 main 上没有对应源文件，把名字（产物文件名去掉扩展名）写进 [`.github/keep-rulesets.txt`](.github/keep-rulesets.txt)，每行一个。清理前会校验源文件集合非空，解析异常时只报错不删任何东西。
 
@@ -84,22 +99,24 @@ payload:
 }
 ```
 
-### 3. 推送即自动编译
+### 3. 提交 PR 并在合并后自动编译
 
 ```bash
-git add .
+git add mihomo/ singbox/
 git commit -m "add new rules"
-git push
+git push -u origin <type>/<issue-number>-<short-slug>
 ```
 
-GitHub Actions 会自动：
-- 检测变更的文件（按 push 事件的 base commit 做全区间 diff，不只最后一条 commit）
+推送特性分支后，`Validate` workflow 会在 PR 上运行只读校验：`actionlint`、规则语义（域名/CIDR 格式、重复项、behavior 与目录一致性、产物命名冲突）。此时**不会**编译或发布产物。
+
+PR 经 review 并合并到 `main` 后，GitHub Actions 才会：
+- 检测本次合并涉及的文件（按 push 事件的 base commit 做全区间 diff，不只最后一条 commit）
 - 校验文件格式（YAML/JSON 语法）与内核 SHA256
 - 从仓库 [Release](https://github.com/xinming7/ruleset-builder/releases/tag/kernel-v1) 获取预置内核（版本由 `Update Kernel` workflow 自动维护）
 - 编译生成 `.mrs` / `.srs`
 - 清理孤儿产物、同步分支 README，再把产物推送到 `rules` 分支（只在构建**成功**时发布）
 
-同时 `Validate` workflow 会跑只读校验：`actionlint`、规则语义（域名/CIDR 格式、重复项、behavior 与目录一致性、产物命名冲突），以及每日一次的"源文件 ↔ 产物"契约与 raw URL 可达性检查。
+每日定时校验还会执行"源文件 ↔ 产物"契约与 raw URL 可达性检查。
 
 ### 4. 引用规则集
 
