@@ -19,7 +19,8 @@
 - 构建：无本地构建脚本，直接调内核二进制
   - mihomo：`./mihomo-bin convert-ruleset <behavior> <fmt> <input> output/<name>.mrs`（`fmt` 为 `yaml` 或 `txt`，`behavior` 为 `domain` 或 `ipcidr`）
   - sing-box：`./sing-box rule-set compile -o output/<name>.srs <input.json>`
-- 发布：`git add … && git commit -m … && git push`（或 Actions "Run workflow"）触发 CI，由 CI 把产物 push 到 `rules` 分支
+- 交付：在特性分支上 `git add … && git commit -m … && git push` 后创建 PR；PR 只运行 `Validate`（不会编译或发布产物）。
+- 发布：PR 合并到 `main` 后才由构建 workflow 编译，并由 CI 把产物 push 到 `rules` 分支；也可在 Actions 手动 "Run workflow"。
   - 内核升级：不手工。Actions → "Update Kernel" → Run workflow（可指定 kernel / `force`），或等周一 UTC 02:00；跨 minor / major 默认被定时任务挡住，需手动 dispatch + `force`
   - 校验流水线：Actions → "Validate" → Run workflow（会连带跑契约与 URL 可达性检查）
 
