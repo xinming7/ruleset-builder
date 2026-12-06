@@ -168,8 +168,9 @@ jobs:
 
   commit:
     needs: build
-    # 只在构建成功时发布：构建失败/部分失败时坚决不推，避免产物半新半旧
-    if: needs.build.result == 'success'
+    # 只在 main 上构建成功时发布：构建失败/部分失败时坚决不推，避免产物半新半旧。
+    # workflow_dispatch 可选择任意分支；特性分支只允许编译测试，禁止写 rules 分支。
+    if: needs.build.result == 'success' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

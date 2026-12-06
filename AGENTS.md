@@ -20,7 +20,7 @@
   - mihomo：`./mihomo-bin convert-ruleset <behavior> <fmt> <input> output/<name>.mrs`（`fmt` 为 `yaml` 或 `txt`，`behavior` 为 `domain` 或 `ipcidr`）
   - sing-box：`./sing-box rule-set compile -o output/<name>.srs <input.json>`
 - 交付：在特性分支上 `git add … && git commit -m … && git push` 后创建 PR；PR 只运行 `Validate`（不会编译或发布产物）。
-- 发布：PR 合并到 `main` 后才由构建 workflow 编译，并由 CI 把产物 push 到 `rules` 分支；也可在 Actions 手动 "Run workflow"。
+- 发布：PR 合并到 `main` 后才由构建 workflow 编译，并由 CI 把产物 push 到 `rules` 分支；也可在 Actions 手动 "Run workflow"（只有 `refs/heads/main` 会发布，特性分支仅编译测试）。
   - 内核升级：不手工。Actions → "Update Kernel" → Run workflow（可指定 kernel / `force`），或等周一 UTC 02:00；跨 minor / major 默认被定时任务挡住，需手动 dispatch + `force`
   - 校验流水线：Actions → "Validate" → Run workflow（会连带跑契约与 URL 可达性检查）
 
@@ -30,13 +30,13 @@
 
 同理，`AGENTS.md` 本身记录的环境事实（部署方式、凭据状态、已知坑）如果被改动影响，也要一并更新。
 
-非 trivial 改动同时遵循下方“GitHub 交付流程”：Issue → 短生命周期分支 → Draft PR → `Validate` 检查 → Review → 用户明确确认合并。规则产物仍只在合并到 `main` 后由构建 workflow 发布到 `rules` 分支，不在 PR 阶段写入。
+非 trivial 改动同时遵循下方“GitHub 交付流程”：Issue → 短生命周期分支 → Draft PR → `Validate` 检查 → Review → 用户明确确认合并。规则产物仍只在合并到 `main` 后由构建 workflow 发布到 `rules` 分支，不在 PR 阶段写入；手工 dispatch 特性分支只编译测试，发布步骤要求 `github.ref == refs/heads/main`。
 
 ## 部署与 CI
 4 个 workflow + 1 个复合 action + 2 个脚本。两个构建类 workflow 共用 concurrency group `push-to-rules`（`cancel-in-progress: false`，串行）；`update-kernel.yml` 用独立的 `update-kernel` 组（否则会被自己触发的构建堵住）；`validate.yml` 用 `validate-<ref>` 且 `cancel-in-progress: true`。
 
-- `.github/workflows/build-mihomo.yml`（name "Build mihomo Ruleset"）：`push` 到 main 且改动 `mihomo/**/*.yaml|txt`；`schedule 0 3 * * 1`；`workflow_dispatch`（`behavior`=all/domain/ipcidr、`build_all`）。job `detect`（`fetch-depth: 0`，用 `github.event.before..HEAD` 全区间 diff 算 behavior 矩阵，base commit 不可用时全量）→ `build`（矩阵：下载内核 + SHA256 校验 + 语法校验 + 编译，上传 `mrs-<behavior>`）→ `commit`（`if: needs.build.result == 'success'`，不合并 artifact 并检测跨 behavior 同名产物，调 `publish-rules` 发布）。权限按 job 最小化：detect/build `contents: read`，commit `contents: write`。
-- `.github/workflows/build-singbox.yml`（name "Build sing-box Ruleset"）：`push` 到 main 且改动 `singbox/**/*.json`；`schedule 10 3 * * 1`（错峰）；`workflow_dispatch`（`files` / `build_all`）；单 job `build` 内完成选择目标 → 下载内核 + SHA256 → 校验 → 编译 → 调 `publish-rules` 发布。`contents: write`。
+- `.github/workflows/build-mihomo.yml`（name "Build mihomo Ruleset"）：`push` 到 main 且改动 `mihomo/**/*.yaml|txt`；`schedule 0 3 * * 1`；`workflow_dispatch`（`behavior`=all/domain/ipcidr、`build_all`）。job `detect`（`fetch-depth: 0`，用 `github.event.before..HEAD` 全区间 diff 算 behavior 矩阵，base commit 不可用时全量）→ `build`（矩阵：下载内核 + SHA256 校验 + 语法校验 + 编译，上传 `mrs-<behavior>`）→ `commit`（`if: needs.build.result == 'success'`，不合并 artifact 并检测跨 behavior 同名产物，调 `publish-rules` 发布）。权限按 job 最小化：detect/build `contents: read`，commit `contents: write`。commit job 额外要求 `github.ref == refs/heads/main`，避免手工 dispatch 特性分支时发布未合并产物。
+- `.github/workflows/build-singbox.yml`（name "Build sing-box Ruleset"）：`push` 到 main 且改动 `singbox/**/*.json`；`schedule 10 3 * * 1`（错峰）；`workflow_dispatch`（`files` / `build_all`）；单 job `build` 内完成选择目标 → 下载内核 + SHA256 → 校验 → 编译 → 调 `publish-rules` 发布。`contents: write`。发布步骤要求 `github.ref == refs/heads/main`，特性分支只能编译测试。
 - `.github/actions/publish-rules/action.yml`（复合 action，入参 `dir` / `source-dir` / `source-patterns` / `ext` / `artifact-dir` / `message` / `token`）：自己 `git clone --depth 1`（或初始化）`rules` 分支 → 拷产物 → 同步 `rules-README.md` 为分支 README → 按源文件集合删孤儿（keep 清单豁免）→ 缺产物只 warning → `git add -A` + commit → push 失败时 rebase 重试 3 次。
 - `.github/workflows/update-kernel.yml`（name "Update Kernel"）：`schedule 0 2 * * 1` + `workflow_dispatch`（`kernel`、`force`）。job `prepare`（读 manifest，缺失视为无基线；生成 matrix）→ `fetch`（矩阵 `mihomo`/`sing-box`，`fail-fast: false`：版本比对 + 同 minor 闸门 → `scripts/fetch-kernel.sh <name> --upload` → 写 `results/<name>.json` 并上传 artifact `kernel-result-<name>`；因为是矩阵，结果只能靠 artifact 汇总，不能用 job outputs）→ `publish`（合并结果、写 manifest、重渲染 Release 描述、按需 `gh workflow run`、step summary）。
 - `.github/workflows/validate.yml`（name "Validate"）：`pull_request` / push 到 main（`mihomo/**`、`singbox/**`、`.github/**`、`scripts/**`）/ `schedule 0 4 * * *` / dispatch，全程 `contents: read`。job：`lint-workflows`（actionlint 固定版本 + 全 YAML/JSON 可解析）→ `validate-rules`（语义校验）→ `contract`（仅定时/手动：源 ↔ `rules` 分支产物双向比对 + 每个产物 raw URL 必须 200）。
@@ -44,7 +44,7 @@
 - **产物可追溯**：`publish-rules` 每次发布把源 commit SHA（`GITHUB_SHA`）追加进提交信息（形如 `chore: update mihomo rulesets [skip ci] (src bd4e31e)`），并维护 rules 分支根目录的 `source-manifest.json`（`{mihomo|singbox: {source_sha, updated_at}}`，两侧独立、谁发布谁更新自己那一项）。反查"某次产物对应哪个 main 版本"看这两处。
 
 ## 改这个项目时的坑
-- **发布只在构建成功时发生**：`build-mihomo.yml` 的 `commit` job 是 `if: needs.build.result == 'success'`。别改回 `always()`——矩阵里一条腿失败时会把"半新半旧"的产物推上去，且没有任何红灯。
+- **发布只在 main 上构建成功时发生**：`build-mihomo.yml` 的 `commit` job 要求 `needs.build.result == 'success'` 且 `github.ref == refs/heads/main`；`build-singbox.yml` 的发布步骤同样要求 main。别改回 `always()` 或移除分支门禁——矩阵里一条腿失败、或手工 dispatch 特性分支时都可能把未合并/半新半旧的产物推上去。
 - **commit job 里必须先 checkout 再 download-artifact**：`actions/checkout@v4` 默认 `clean: true`（`git clean -ffdx`），顺序反了会把已下载的 `artifacts/` 清掉。曾导致"run 绿灯但什么都没发"（`find: 'artifacts': No such file or directory` → 旧逻辑静默 exit 0）。现在 `publish-rules` 找不到产物目录/产物会 `::error::` 红灯。
 - **矩阵 job 之间传数据只能靠 artifact**：`update-kernel.yml` 里 `fetch` 是矩阵，GitHub 不支持把多个矩阵腿的 outputs 聚合给下游；所以每条腿写 `results/<name>.json` 上传，`publish` 用 `download-artifact pattern: kernel-result-*` 汇总。想加字段就改两边一起改。
 - **孤儿产物会被自动清理**：`publish-rules` 会把 `rules` 分支上"没有同名源文件"的产物删掉（`mihomo/domain|ipcidr/*.yaml|txt` → `mihomo/<name>.mrs`，`singbox/rules/*.json` → `singbox/<name>.srs`；产物名不含 behavior）。例外写进 `.github/keep-rulesets.txt`（每行一个名字，`#` 注释，两侧同时生效）。源文件集合解析为空时只报错不删。删除靠 `git add -A <dir>/` 记录。

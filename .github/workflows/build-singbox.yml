@@ -147,7 +147,8 @@ jobs:
           path: output/*.srs
 
       - name: Publish to rules branch
-        if: steps.files.outputs.has_files == 'true'
+        # workflow_dispatch 可选择任意分支；特性分支只允许编译测试，禁止写 rules 分支。
+        if: steps.files.outputs.has_files == 'true' && github.ref == 'refs/heads/main'
         uses: ./.github/actions/publish-rules
         with:
           dir: singbox

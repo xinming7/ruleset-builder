@@ -42,7 +42,7 @@
         └── custom_proxy.json
 ```
 
-产物存放在 `rules` 分支，与源码完全隔离，本地 push 不会影响产物。PR 只用于源码、workflow 和脚本的交付；产物仍由合并到 `main` 后的构建 workflow 发布，不在 PR 阶段写入 `rules` 分支。
+产物存放在 `rules` 分支，与源码完全隔离，本地 push 不会影响产物。PR 只用于源码、workflow 和脚本的交付；产物仍由合并到 `main` 后的构建 workflow 发布，不在 PR 阶段写入 `rules` 分支。手动触发的构建 workflow 可以选择特性分支做编译测试，但发布步骤只会在 `refs/heads/main` 执行。
 
 ## 贡献流程
 
