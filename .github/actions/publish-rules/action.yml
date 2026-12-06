@@ -5,7 +5,7 @@ description: |
   每次发布都会把源 commit SHA 写进提交信息，并维护分支根目录的
   `source-manifest.json`，实现"产物 ← 源 commit"的可追溯绑定。
 
-  mihomo / sing-box 两个构建流程共用，避免同一段发布逻辑维护两份。
+  自动构建与手工成品发布共用，避免同一段发布逻辑维护两份。
 
 inputs:
   dir:
@@ -29,6 +29,14 @@ inputs:
   token:
     description: 具备 contents:write 的 token
     required: true
+  allow-empty:
+    description: 允许源目录为空并清理目标目录（供手工成品删除使用）
+    required: false
+    default: "false"
+  honor-keep-list:
+    description: 是否应用自动构建的 keep-rulesets.txt 豁免；手工成品应设为 false
+    required: false
+    default: "true"
 
 runs:
   using: composite
@@ -43,6 +51,8 @@ runs:
         ARTIFACT_DIR: ${{ inputs['artifact-dir'] }}
         MESSAGE: ${{ inputs.message }}
         TOKEN: ${{ inputs.token }}
+        ALLOW_EMPTY: ${{ inputs['allow-empty'] }}
+        HONOR_KEEP_LIST: ${{ inputs['honor-keep-list'] }}
       run: |
         set -euo pipefail
 
@@ -71,9 +81,12 @@ runs:
           copied=$((copied + 1))
         done < <(find "$ARTIFACT_DIR" -type f -name "*.${EXT}")
         if [ "$copied" -eq 0 ]; then
-          # 走到这里说明构建被判成功却没有产物，属于流水线自身缺陷，必须红灯暴露
-          echo "::error::未在 ${ARTIFACT_DIR} 找到任何 .${EXT} 产物，拒绝发布"
-          exit 1
+          if [ "${ALLOW_EMPTY:-false}" != "true" ]; then
+            # 构建被判成功却没有产物，属于流水线自身缺陷，必须红灯暴露
+            echo "::error::未在 ${ARTIFACT_DIR} 找到任何 .${EXT} 产物，拒绝发布"
+            exit 1
+          fi
+          echo "源目录没有 .${EXT} 文件，将按空集合同步 ${DIR}/"
         fi
         echo "复制 ${copied} 个 .${EXT} 到 ${DIR}/"
 
@@ -96,8 +109,8 @@ runs:
           find "$GITHUB_WORKSPACE/$SOURCE_DIR" -type f -name "$pat"
         done | sed -E 's#.*/##; s/\.[A-Za-z0-9]+$//' | sort -u > "$EXPECTED"
 
-        if [ ! -s "$EXPECTED" ]; then
-          # 解析不到源文件说明布局异常，宁可不动任何产物
+        if [ ! -s "$EXPECTED" ] && [ "${ALLOW_EMPTY:-false}" != "true" ]; then
+          # 自动构建解析不到源文件说明布局异常，宁可不动任何产物
           echo "::error::未能从 ${SOURCE_DIR} 解析出源文件名，跳过清理以免误删全部产物"
         else
           # 5a. 清理孤儿产物
@@ -106,7 +119,7 @@ runs:
             if grep -Fxq "$name" "$EXPECTED"; then
               continue
             fi
-            if grep -Fxq "$name" "$KEEP"; then
+            if [ "${HONOR_KEEP_LIST:-true}" = "true" ] && grep -Fxq "$name" "$KEEP"; then
               echo "保留孤儿产物: ${DIR}/$(basename "$f")（命中 keep-rulesets.txt）"
               continue
             fi

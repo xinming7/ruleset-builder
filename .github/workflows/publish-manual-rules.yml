@@ -1,0 +1,58 @@
+name: Publish Manual Rulesets
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "manual-rules/**"
+      - ".github/workflows/publish-manual-rules.yml"
+      - ".github/actions/publish-rules/**"
+      - "rules-README.md"
+  workflow_dispatch:
+
+concurrency:
+  group: push-to-rules
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Validate manual rulesets
+        run: python3 scripts/validate_manual_rules.py -v
+
+      - name: Publish manual mihomo rulesets
+        # workflow_dispatch 可选择任意分支；特性分支只校验，不写 rules 分支。
+        if: github.ref == 'refs/heads/main'
+        uses: ./.github/actions/publish-rules
+        with:
+          dir: manual/mihomo
+          source-dir: manual-rules/mihomo
+          source-patterns: "*.mrs"
+          ext: mrs
+          artifact-dir: manual-rules/mihomo
+          allow-empty: "true"
+          honor-keep-list: "false"
+          message: "chore: update manual mihomo rulesets [skip ci]"
+          token: ${{ github.token }}
+
+      - name: Publish manual sing-box rulesets
+        # workflow_dispatch 可选择任意分支；特性分支只校验，不写 rules 分支。
+        if: github.ref == 'refs/heads/main'
+        uses: ./.github/actions/publish-rules
+        with:
+          dir: manual/singbox
+          source-dir: manual-rules/singbox
+          source-patterns: "*.srs"
+          ext: srs
+          artifact-dir: manual-rules/singbox
+          allow-empty: "true"
+          honor-keep-list: "false"
+          message: "chore: update manual sing-box rulesets [skip ci]"
+          token: ${{ github.token }}
