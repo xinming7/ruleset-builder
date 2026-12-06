@@ -15,7 +15,9 @@
 │   │   ├── update-kernel.yml     # 每周从上游同步内核到 kernel-v1 Release
 │   │   └── validate.yml          # 只读校验：lint / 规则语义 / 发布契约
 │   ├── actions/publish-rules/    # 两个构建流程共用的发布逻辑
+│   ├── ISSUE_TEMPLATE/task.yml   # 开发任务 Issue 表单
 │   ├── keep-rulesets.txt         # 允许保留的"无源文件产物"白名单
+│   ├── pull_request_template.md  # PR 检查、Review 与合并确认模板
 │   └── dependabot.yml
 ├── scripts/
 │   ├── fetch-kernel.sh           # 内核下载 / 解包 / 自检 / canary / 上传
@@ -40,7 +42,20 @@
         └── custom_proxy.json
 ```
 
-产物存放在 `rules` 分支，与源码完全隔离，本地 push 不会影响产物。
+产物存放在 `rules` 分支，与源码完全隔离，本地 push 不会影响产物。PR 只用于源码、workflow 和脚本的交付；产物仍由合并到 `main` 后的构建 workflow 发布，不在 PR 阶段写入 `rules` 分支。
+
+## 贡献流程
+
+非 trivial 改动按以下流程交付：
+
+1. 先搜索或创建议题 Issue，说明背景、目标、范围、验收标准和风险。
+2. 从最新 `main` 创建 `<type>/<issue-number>-<short-slug>` 分支，禁止直接 push 到 `main`。
+3. 提交后创建 Draft PR，并用 `Closes #<issue-number>` 关联 Issue。
+4. 等待 PR 上的 `Validate` 检查通过，记录 Codex Review 状态并处理所有 review threads。
+5. 经维护者明确确认后合并，并确认 head branch 删除或保留。
+6. 合并后由现有 `Build mihomo Ruleset` / `Build sing-box Ruleset` workflow 编译并发布产物。
+
+单条规则增删、typo、格式化或单行文档修正可跳过 Issue，但仍需 PR。`rules` 分支是生成产物，不作为源码 PR 的目标分支。定时内核更新仍由 `Update Kernel` workflow 管理，不自动创建内核升级 PR。
 
 产物与源文件严格对应：删除源文件后，`rules` 分支上对应的孤儿产物会在下一次构建时**自动清理**（`mihomo/domain|ipcidr/*.yaml|txt` → `mihomo/<name>.mrs`，`singbox/rules/*.json` → `singbox/<name>.srs`）。若某个产物需要长期保留但 main 上没有对应源文件，把名字（产物文件名去掉扩展名）写进 [`.github/keep-rulesets.txt`](.github/keep-rulesets.txt)，每行一个。清理前会校验源文件集合非空，解析异常时只报错不删任何东西。
 
