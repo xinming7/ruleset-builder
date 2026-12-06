@@ -92,7 +92,8 @@ def check_target(name: str, config: dict[str, object], verbose: bool) -> None:
             error(f"{rel}: 文件 {size} 字节，超过 95 MiB 发布上限")
             continue
 
-        head = path.read_bytes()[:8]
+        with path.open("rb") as stream:
+            head = stream.read(8)
         if not head.startswith(magic):
             error(f"{rel}: 魔数不匹配，不像 {fmt}")
             continue
@@ -100,8 +101,11 @@ def check_target(name: str, config: dict[str, object], verbose: bool) -> None:
         stats["files"] += 1
         stats["bytes"] += size
         if verbose:
-            digest = hashlib.sha256(path.read_bytes()).hexdigest()
-            print(f"{rel}  {size} bytes  sha256={digest}")
+            digest = hashlib.sha256()
+            with path.open("rb") as stream:
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    digest.update(chunk)
+            print(f"{rel}  {size} bytes  sha256={digest.hexdigest()}")
 
 
 def main() -> int:

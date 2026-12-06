@@ -38,6 +38,7 @@ jobs:
           ext: mrs
           artifact-dir: manual-rules/mihomo
           allow-empty: "true"
+          honor-keep-list: "false"
           message: "chore: update manual mihomo rulesets [skip ci]"
           token: ${{ github.token }}
 
@@ -52,5 +53,6 @@ jobs:
           ext: srs
           artifact-dir: manual-rules/singbox
           allow-empty: "true"
+          honor-keep-list: "false"
           message: "chore: update manual sing-box rulesets [skip ci]"
           token: ${{ github.token }}

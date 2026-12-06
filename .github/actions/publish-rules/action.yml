@@ -33,6 +33,10 @@ inputs:
     description: 允许源目录为空并清理目标目录（供手工成品删除使用）
     required: false
     default: "false"
+  honor-keep-list:
+    description: 是否应用自动构建的 keep-rulesets.txt 豁免；手工成品应设为 false
+    required: false
+    default: "true"
 
 runs:
   using: composite
@@ -48,6 +52,7 @@ runs:
         MESSAGE: ${{ inputs.message }}
         TOKEN: ${{ inputs.token }}
         ALLOW_EMPTY: ${{ inputs['allow-empty'] }}
+        HONOR_KEEP_LIST: ${{ inputs['honor-keep-list'] }}
       run: |
         set -euo pipefail
 
@@ -114,7 +119,7 @@ runs:
             if grep -Fxq "$name" "$EXPECTED"; then
               continue
             fi
-            if grep -Fxq "$name" "$KEEP"; then
+            if [ "${HONOR_KEEP_LIST:-true}" = "true" ] && grep -Fxq "$name" "$KEEP"; then
               echo "保留孤儿产物: ${DIR}/$(basename "$f")（命中 keep-rulesets.txt）"
               continue
             fi
