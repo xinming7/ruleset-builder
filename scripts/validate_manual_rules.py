@@ -16,26 +16,38 @@ from __future__ import annotations
 import hashlib
 import re
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MAX_FILE_SIZE = 95 * 1024 * 1024
 SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
-TARGETS = {
-    "mihomo": {
-        "dir": ROOT / "manual-rules" / "mihomo",
-        "ext": ".mrs",
-        "magic": b"\x28\xb5\x2f\xfd",
-        "format": "zstd-compressed mihomo rule set",
-    },
-    "singbox": {
-        "dir": ROOT / "manual-rules" / "singbox",
-        "ext": ".srs",
-        "magic": b"SRS",
-        "format": "sing-box binary rule set",
-    },
-}
+@dataclass(frozen=True)
+class TargetSpec:
+    name: str
+    directory: Path
+    extension: str
+    magic: bytes
+    format_name: str
+
+
+TARGETS = (
+    TargetSpec(
+        name="mihomo",
+        directory=ROOT / "manual-rules" / "mihomo",
+        extension=".mrs",
+        magic=b"\x28\xb5\x2f\xfd",
+        format_name="zstd-compressed mihomo rule set",
+    ),
+    TargetSpec(
+        name="singbox",
+        directory=ROOT / "manual-rules" / "singbox",
+        extension=".srs",
+        magic=b"SRS",
+        format_name="sing-box binary rule set",
+    ),
+)
 
 errors: list[str] = []
 warnings: list[str] = []
@@ -46,13 +58,11 @@ def error(message: str) -> None:
     errors.append(message)
 
 
-def check_target(name: str, config: dict[str, object], verbose: bool) -> None:
-    directory = config["dir"]
-    assert isinstance(directory, Path)
-    ext = str(config["ext"])
-    magic = config["magic"]
-    fmt = str(config["format"])
-    assert isinstance(magic, bytes)
+def check_target(spec: TargetSpec, verbose: bool) -> None:
+    directory = spec.directory
+    ext = spec.extension
+    magic = spec.magic
+    fmt = spec.format_name
 
     if not directory.is_dir():
         error(f"{directory.relative_to(ROOT)}: 目录不存在")
@@ -72,7 +82,7 @@ def check_target(name: str, config: dict[str, object], verbose: bool) -> None:
             error(f"{rel}: 不允许隐藏文件；空目录占位只允许使用 .gitkeep")
             continue
         if path.suffix != ext:
-            error(f"{rel}: {name} 成品扩展名必须是 {ext}")
+            error(f"{rel}: {spec.name} 成品扩展名必须是 {ext}")
             continue
         if not SAFE_NAME.fullmatch(path.stem):
             error(f"{rel}: 文件名必须使用 ASCII 字母、数字、点、下划线或连字符")
@@ -110,8 +120,8 @@ def check_target(name: str, config: dict[str, object], verbose: bool) -> None:
 
 def main() -> int:
     verbose = "-v" in sys.argv
-    for name, config in TARGETS.items():
-        check_target(name, config, verbose)
+    for spec in TARGETS:
+        check_target(spec, verbose)
 
     for message in warnings:
         print(f"::warning::{message}")

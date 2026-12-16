@@ -1,2 +1,2 @@
-# 本地/CI 校验规则文件所需（构建 workflow 与 scripts/validate_rules.py 共用）
+# 本地/CI 校验与测试所需（规则校验、仓库契约检查与 tests）
 pyyaml>=6.0.3

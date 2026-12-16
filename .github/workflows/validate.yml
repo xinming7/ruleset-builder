@@ -12,8 +12,12 @@ on:
       - "singbox/**"
       - "manual-rules/**"
       - "rules-README.md"
+      - "README.md"
+      - "AGENTS.md"
       - ".github/**"
       - "scripts/**"
+      - "tests/**"
+      - "requirements.txt"
   schedule:
     - cron: '0 4 * * *'  # 每天 UTC 04:00，在周一构建（03:00/03:10）之后
   workflow_dispatch:
@@ -83,11 +87,8 @@ jobs:
       - name: Install pyyaml
         run: pip install -q -r requirements.txt
 
-      - name: Validate rules
-        run: python3 scripts/validate_rules.py -v
-
-      - name: Validate manual rulesets
-        run: python3 scripts/validate_manual_rules.py -v
+      - name: Run repository checks and tests
+        run: bash scripts/check.sh
 
   contract:
     name: Check published artifacts
