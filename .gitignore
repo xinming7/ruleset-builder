@@ -1,6 +1,10 @@
 # 编译产物（由 CI 推送到 rules 分支，不提交到 main）
 output/
 
+# Python 缓存
+__pycache__/
+*.py[cod]
+
 # 系统文件
 .DS_Store
 Thumbs.db

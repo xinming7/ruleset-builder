@@ -22,9 +22,9 @@ rule-providers:
     type: http
     behavior: domain
     format: mrs
-    url: https://raw.githubusercontent.com/xinming7/ruleset-builder/rules/mihomo/direct.mrs
+    url: https://raw.githubusercontent.com/xinming7/ruleset-builder/rules/mihomo/custom_direct.mrs
     interval: 86400
-    path: ./ruleset/direct.mrs
+    path: ./ruleset/custom_direct.mrs
 
 rules:
   - RULE-SET,my-direct,DIRECT
@@ -38,9 +38,9 @@ rules:
     "rule_set": [
       {
         "type": "remote",
-        "tag": "direct",
+        "tag": "custom_direct",
         "format": "binary",
-        "url": "https://raw.githubusercontent.com/xinming7/ruleset-builder/rules/singbox/direct.srs",
+        "url": "https://raw.githubusercontent.com/xinming7/ruleset-builder/rules/singbox/custom_direct.srs",
         "update_interval": "1d"
       }
     ]

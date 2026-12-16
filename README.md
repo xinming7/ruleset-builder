@@ -21,9 +21,14 @@
 │   ├── pull_request_template.md  # PR 检查、Review 与合并确认模板
 │   └── dependabot.yml
 ├── scripts/
+│   ├── check.sh                  # 本地 / CI 共用的一键只读检查入口
+│   ├── check_repo_contract.py    # workflow / action / 脚本 / 文档契约检查
 │   ├── fetch-kernel.sh           # 内核下载 / 解包 / 自检 / canary / 上传
 │   ├── validate_manual_rules.py  # 手工成品格式 / 大小 / 魔数校验
 │   └── validate_rules.py         # 规则语义校验
+├── tests/
+│   ├── test_repo_contract.py     # 契约检查的故障注入测试
+│   └── test_validators.py        # 规则与手工成品校验脚本的真实执行测试
 ├── requirements.txt              # 校验脚本依赖（pyyaml）
 ├── manual-rules/
 │   ├── mihomo/              # 手工 / 第三方 .mrs → rules/manual/mihomo/
@@ -76,6 +81,7 @@
 
 **domain 类型** (`mihomo/domain/`):
 ```yaml
+behavior: domain
 payload:
   - '.example.com'
   - 'exact.example.com'
@@ -83,6 +89,7 @@ payload:
 
 **ipcidr 类型** (`mihomo/ipcidr/`):
 ```yaml
+behavior: ipcidr
 payload:
   - '10.0.0.0/8'
   - '192.168.0.0/16'
@@ -177,15 +184,16 @@ https://raw.githubusercontent.com/xinming7/ruleset-builder/rules/manual/singbox/
 | job | 触发 | 内容 |
 |---|---|---|
 | `lint-workflows` | 全部 | `actionlint`（版本 + SHA256 双重固定）+ 所有 YAML/JSON 可解析性 |
-| `validate-rules` | 全部 | `scripts/validate_rules.py`：域名格式、CIDR 合法性、重复项、`behavior` 与目录一致性、未知字段、产物命名冲突；同时运行 `scripts/validate_manual_rules.py` 检查手工成品 |
+| `validate-rules` | 全部 | `bash scripts/check.sh`：仓库契约检查 + `validate_rules.py` 规则语义 + `validate_manual_rules.py` 手工成品校验 + `tests/` 单元 / 集成测试 |
 | `contract` | 定时 / 手动 | 源文件 ↔ `rules` 分支产物双向比对（keep 清单豁免）+ 所有产物 raw URL 返回 200 |
 
 本地等价命令：
 
 ```bash
 pip install -r requirements.txt
-python3 scripts/validate_rules.py -v       # 自动规则语义校验，退出码 1 = 有 error
-python3 scripts/validate_manual_rules.py -v # 手工成品校验
+bash scripts/check.sh                       # 一键运行契约检查、规则校验与测试
+python3 scripts/validate_rules.py -v       # 只跑自动规则语义校验
+python3 scripts/validate_manual_rules.py -v # 只跑手工成品校验
 bash scripts/fetch-kernel.sh mihomo        # 只下载/校验内核到 dist/，不上传
 ```
 
