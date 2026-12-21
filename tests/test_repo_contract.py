@@ -87,11 +87,11 @@ class RepositoryContractTests(unittest.TestCase):
         steps = self.workflows["validate.yml"]["jobs"]["contract"]["steps"]
         step = next(step for step in steps if step.get("name") == "Source/output contract")
         step["run"] = step["run"].replace(
-            "(grep -E '^manual/mihomo/[^/]+\\.mrs$' /tmp/tree.txt || true) |",
+            "sed -nE 's#^manual/mihomo/([^/]+)\\.mrs$#\\1#p' /tmp/tree.txt |",
             "grep -E '^manual/mihomo/[^/]+\\.mrs$' /tmp/tree.txt |",
         )
         violations = contract.check_workflows(self.workflows)
-        self.assertIn("validate-empty-grep", codes(violations))
+        self.assertIn("validate-empty-tree", codes(violations))
 
     def test_rejects_unverified_actionlint_download(self) -> None:
         step = self.workflows["validate.yml"]["jobs"]["lint-workflows"]["steps"][1]

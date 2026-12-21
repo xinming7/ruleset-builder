@@ -112,19 +112,19 @@ jobs:
 
           find mihomo/domain mihomo/ipcidr -type f \( -name '*.yaml' -o -name '*.txt' \) -printf '%f\n' \
             | sed -E 's/\.(yaml|txt)$//' | sort -u > /tmp/src-mihomo.txt
-          (grep -E '^mihomo/[^/]+\.mrs$' /tmp/tree.txt || true) | sed -E 's#^mihomo/##; s/\.mrs$//' | sort -u > /tmp/out-mihomo.txt
+          sed -nE 's#^mihomo/([^/]+)\.mrs$#\1#p' /tmp/tree.txt | sort -u > /tmp/out-mihomo.txt
 
           find singbox/rules -type f -name '*.json' -printf '%f\n' \
             | sed -E 's/\.json$//' | sort -u > /tmp/src-singbox.txt
-          (grep -E '^singbox/[^/]+\.srs$' /tmp/tree.txt || true) | sed -E 's#^singbox/##; s/\.srs$//' | sort -u > /tmp/out-singbox.txt
+          sed -nE 's#^singbox/([^/]+)\.srs$#\1#p' /tmp/tree.txt | sort -u > /tmp/out-singbox.txt
 
           find manual-rules/mihomo -type f -name '*.mrs' -printf '%f\n' \
             | sed -E 's/\.mrs$//' | sort -u > /tmp/src-manual-mihomo.txt
-          (grep -E '^manual/mihomo/[^/]+\.mrs$' /tmp/tree.txt || true) | sed -E 's#^manual/mihomo/##; s/\.mrs$//' | sort -u > /tmp/out-manual-mihomo.txt
+          sed -nE 's#^manual/mihomo/([^/]+)\.mrs$#\1#p' /tmp/tree.txt | sort -u > /tmp/out-manual-mihomo.txt
 
           find manual-rules/singbox -type f -name '*.srs' -printf '%f\n' \
             | sed -E 's/\.srs$//' | sort -u > /tmp/src-manual-singbox.txt
-          (grep -E '^manual/singbox/[^/]+\.srs$' /tmp/tree.txt || true) | sed -E 's#^manual/singbox/##; s/\.srs$//' | sort -u > /tmp/out-manual-singbox.txt
+          sed -nE 's#^manual/singbox/([^/]+)\.srs$#\1#p' /tmp/tree.txt | sort -u > /tmp/out-manual-singbox.txt
 
           rc=0
           check() {

@@ -540,9 +540,9 @@ def check_validate(doc: Mapping[str, Any]) -> list[Violation]:
             _add(out, "validate-contract", f"contract job 缺少关键检查片段 {token!r}")
     for side in ("mihomo", "singbox", "manual/mihomo", "manual/singbox"):
         ext = "mrs" if side.endswith("mihomo") else "srs"
-        raw_grep = f"grep -E '^{side}/[^/]+\\.{ext}$' /tmp/tree.txt"
-        if raw_grep in contract_code and f"({raw_grep} || true)" not in contract_code:
-            _add(out, "validate-empty-grep", f"{side} 产物 tree 提取必须在空集合时继续")
+        extraction = f"sed -nE 's#^{side}/([^/]+)\\.{ext}$#\\1#p' /tmp/tree.txt"
+        if extraction not in contract_code:
+            _add(out, "validate-empty-tree", f"{side} 产物 tree 提取必须在空集合时继续且保留读取错误")
     return out
 
 
