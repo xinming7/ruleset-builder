@@ -254,3 +254,7 @@ bash scripts/fetch-kernel.sh mihomo        # 只下载/校验内核到 dist/，�
 ```bash
 gh release upload kernel-v1 mihomo-linux-amd64 --clobber   # 文件需先从上游对应 tag 下载并解压
 ```
+
+## 许可
+
+本项目采用 [PolyForm Noncommercial License 1.0.0](LICENSE)，仅允许非商业用途。商业使用需另行取得版权所有者授权。
